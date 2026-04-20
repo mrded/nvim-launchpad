@@ -174,9 +174,8 @@ function M.open()
   setup_keymaps(bufnr, winnr)
 
   -- Re-render on window resize
-  local group = vim.api.nvim_create_augroup("LaunchpadResize", { clear = true })
+  -- No group needed - buffer-local autocmd will auto-cleanup on BufWipeout
   vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
-    group = group,
     buffer = bufnr,
     callback = function()
       -- Only re-render if the buffer is still displayed in a window
