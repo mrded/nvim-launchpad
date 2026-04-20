@@ -2,15 +2,7 @@
 
 A minimal Neovim startup dashboard for quickly jumping into your favourite projects.
 
-```
-Launchpad
-
-[1] dotfiles        ~/dotfiles
-[2] nvim            ~/dotfiles/nvim
-[3] work            ~/dev/work
-
-[q] Quit
-```
+<img width="1015" height="704" alt="image" src="https://github.com/user-attachments/assets/94a9cf32-8a74-4b26-9bbb-965b0e5d461b" />
 
 ## Requirements
 
@@ -41,15 +33,18 @@ With `auto_open = true`, Launchpad will open automatically when you run `nvim` w
 
 ### Keymaps (inside the dashboard)
 
-| Key     | Action                          |
-|---------|---------------------------------|
-| `1`–`9` | Open the corresponding project  |
-| `q`     | Quit Neovim (`:qa`)             |
+| Key            | Action                          |
+| -------------- | ------------------------------- |
+| `j` / `<Down>` | Move selection down             |
+| `k` / `<Up>`   | Move selection up               |
+| `<Enter>`      | Open the selected project       |
+| `1`–`9`        | Open the corresponding project  |
+| `q`            | Quit Neovim (`:qa`)             |
 
 ### Commands
 
 | Command      | Description                  |
-|--------------|------------------------------|
+| ------------ | ---------------------------- |
 | `:Launchpad` | Open the Launchpad dashboard |
 
 ### Lua API
