@@ -5,6 +5,14 @@ M.config = {
   auto_open = false,
 }
 
+-- Current state
+local state = {
+  selected_index = 1,
+  bufnr = nil,
+  winnr = nil,
+  top_padding = 0,
+}
+
 local function create_buffer()
   local bufnr = vim.api.nvim_create_buf(false, true)
   vim.bo[bufnr].buftype = "nofile"
@@ -16,7 +24,7 @@ local function create_buffer()
   vim.wo[winnr].number = false
   vim.wo[winnr].relativenumber = false
   vim.wo[winnr].signcolumn = "no"
-  vim.wo[winnr].cursorline = false
+  vim.wo[winnr].cursorline = true
 
   return bufnr, winnr
 end
@@ -73,9 +81,24 @@ local function render(bufnr, winnr)
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, padded)
   vim.bo[bufnr].modifiable = false
 
+  -- Store top_padding for cursor positioning
+  state.top_padding = top_padding
+
+  -- Clear existing highlights
+  vim.api.nvim_buf_clear_namespace(bufnr, -1, 0, -1)
+
   -- Highlight the ASCII art title (6 lines)
   for i = 0, 5 do
     vim.api.nvim_buf_add_highlight(bufnr, -1, "Title", top_padding + i, 0, -1)
+  end
+
+  -- Highlight the selected project
+  if #projects > 0 and state.selected_index >= 1 and state.selected_index <= #projects then
+    local selected_line = top_padding + 7 + (state.selected_index - 1) -- 6 title lines + 1 empty line
+    vim.api.nvim_buf_add_highlight(bufnr, -1, "CursorLine", selected_line, 0, -1)
+
+    -- Move cursor to selected line
+    vim.api.nvim_win_set_cursor(winnr, { selected_line + 1, 0 })
   end
 end
 
@@ -94,16 +117,40 @@ local function open_project(project)
   vim.cmd("edit .")
 end
 
-local function setup_keymaps(bufnr)
+local function setup_keymaps(bufnr, winnr)
   local opts = { buffer = bufnr, silent = true, nowait = true }
+  local projects = M.config.projects
 
-  for i, project in ipairs(M.config.projects) do
+  -- Number keys for direct selection
+  for i, project in ipairs(projects) do
     if i > 9 then break end
     vim.keymap.set("n", tostring(i), function()
       open_project(project)
     end, opts)
   end
 
+  -- Navigation keys
+  local function move_selection(delta)
+    local new_index = state.selected_index + delta
+    if new_index >= 1 and new_index <= math.min(#projects, 9) then
+      state.selected_index = new_index
+      render(bufnr, winnr)
+    end
+  end
+
+  vim.keymap.set("n", "j", function() move_selection(1) end, opts)
+  vim.keymap.set("n", "k", function() move_selection(-1) end, opts)
+  vim.keymap.set("n", "<Down>", function() move_selection(1) end, opts)
+  vim.keymap.set("n", "<Up>", function() move_selection(-1) end, opts)
+
+  -- Enter to select current project
+  vim.keymap.set("n", "<CR>", function()
+    if state.selected_index >= 1 and state.selected_index <= #projects then
+      open_project(projects[state.selected_index])
+    end
+  end, opts)
+
+  -- Quit
   vim.keymap.set("n", "q", function()
     vim.cmd("qa")
   end, opts)
@@ -112,8 +159,14 @@ end
 function M.open()
   local bufnr, winnr = create_buffer()
   vim.api.nvim_win_set_buf(winnr, bufnr)
+
+  -- Initialize state
+  state.selected_index = 1
+  state.bufnr = bufnr
+  state.winnr = winnr
+
   render(bufnr, winnr)
-  setup_keymaps(bufnr)
+  setup_keymaps(bufnr, winnr)
 
   -- Re-render on window resize
   local group = vim.api.nvim_create_augroup("LaunchpadResize", { clear = true })
