@@ -25,7 +25,13 @@ local function render(bufnr, winnr)
   local projects = M.config.projects
 
   local lines = {}
-  table.insert(lines, "Launchpad")
+  -- ASCII art title
+  table.insert(lines, " _                           _                     _ ")
+  table.insert(lines, "| |    __ _ _   _ _ __   ___| |__  _ __   __ _  __| |")
+  table.insert(lines, "| |   / _` | | | | '_ \\ / __| '_ \\| '_ \\ / _` |/ _` |")
+  table.insert(lines, "| |__| (_| | |_| | | | | (__| | | | |_) | (_| | (_| |")
+  table.insert(lines, "|_____\\__,_|\\__,_|_| |_|\\___|_| |_| .__/ \\__,_|\\__,_|")
+  table.insert(lines, "                                  |_|")
   table.insert(lines, "")
 
   for i, project in ipairs(projects) do
@@ -37,26 +43,40 @@ local function render(bufnr, winnr)
   table.insert(lines, "")
   table.insert(lines, "[q] Quit")
 
-  -- Center content vertically
+  -- Find the longest line for horizontal centering
+  local max_width = 0
+  for _, line in ipairs(lines) do
+    max_width = math.max(max_width, vim.fn.strdisplaywidth(line))
+  end
+
+  -- Get window dimensions
   local win_height = vim.api.nvim_win_get_height(winnr)
+  local win_width = vim.api.nvim_win_get_width(winnr)
+
+  -- Center content vertically
   local content_height = #lines
   local top_padding = math.max(0, math.floor((win_height - content_height) / 2))
+
+  -- Center content horizontally
+  local left_padding = math.max(0, math.floor((win_width - max_width) / 2))
+  local padding_str = string.rep(" ", left_padding)
 
   local padded = {}
   for _ = 1, top_padding do
     table.insert(padded, "")
   end
   for _, line in ipairs(lines) do
-    table.insert(padded, line)
+    table.insert(padded, padding_str .. line)
   end
 
   vim.bo[bufnr].modifiable = true
   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, padded)
   vim.bo[bufnr].modifiable = false
 
-  -- Highlight the title
-  local title_line = top_padding -- 0-indexed
-  vim.api.nvim_buf_add_highlight(bufnr, -1, "Title", title_line, 0, -1)
+  -- Highlight the ASCII art title (6 lines)
+  for i = 0, 5 do
+    vim.api.nvim_buf_add_highlight(bufnr, -1, "Title", top_padding + i, 0, -1)
+  end
 end
 
 local function open_project(project)
@@ -94,6 +114,20 @@ function M.open()
   vim.api.nvim_win_set_buf(winnr, bufnr)
   render(bufnr, winnr)
   setup_keymaps(bufnr)
+
+  -- Re-render on window resize
+  local group = vim.api.nvim_create_augroup("LaunchpadResize", { clear = true })
+  vim.api.nvim_create_autocmd({ "VimResized", "WinResized" }, {
+    group = group,
+    buffer = bufnr,
+    callback = function()
+      -- Only re-render if the buffer is still displayed in a window
+      local win = vim.fn.bufwinid(bufnr)
+      if win ~= -1 then
+        render(bufnr, win)
+      end
+    end,
+  })
 end
 
 local function setup_autocmd()
