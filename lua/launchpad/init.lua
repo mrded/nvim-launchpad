@@ -5,6 +5,9 @@ M.config = {
   auto_open = false,
 }
 
+-- Create dedicated namespace for highlights
+local ns_id = vim.api.nvim_create_namespace("launchpad_highlights")
+
 -- Current state
 local state = {
   selected_index = 1,
@@ -84,18 +87,18 @@ local function render(bufnr, winnr)
   -- Store top_padding for cursor positioning
   state.top_padding = top_padding
 
-  -- Clear existing highlights
-  vim.api.nvim_buf_clear_namespace(bufnr, -1, 0, -1)
+  -- Clear existing highlights from our dedicated namespace
+  vim.api.nvim_buf_clear_namespace(bufnr, ns_id, 0, -1)
 
   -- Highlight the ASCII art title (6 lines)
   for i = 0, 5 do
-    vim.api.nvim_buf_add_highlight(bufnr, -1, "Title", top_padding + i, 0, -1)
+    vim.api.nvim_buf_add_highlight(bufnr, ns_id, "Title", top_padding + i, 0, -1)
   end
 
   -- Highlight the selected project
   if #projects > 0 and state.selected_index >= 1 and state.selected_index <= #projects then
     local selected_line = top_padding + 7 + (state.selected_index - 1) -- 6 title lines + 1 empty line
-    vim.api.nvim_buf_add_highlight(bufnr, -1, "CursorLine", selected_line, 0, -1)
+    vim.api.nvim_buf_add_highlight(bufnr, ns_id, "CursorLine", selected_line, 0, -1)
 
     -- Move cursor to selected line
     vim.api.nvim_win_set_cursor(winnr, { selected_line + 1, 0 })
