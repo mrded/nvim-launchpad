@@ -28,6 +28,8 @@ local function create_buffer()
   vim.wo[winnr].relativenumber = false
   vim.wo[winnr].signcolumn = "no"
   vim.wo[winnr].cursorline = true
+  vim.wo[winnr].wrap = false
+  vim.wo[winnr].linebreak = false
 
   return bufnr, winnr
 end
