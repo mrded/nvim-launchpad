@@ -140,12 +140,15 @@ local function open_project(project, winnr, saved_opts)
     return
   end
 
-  -- Restore window options before closing launchpad
-  restore_window_options(winnr, saved_opts)
-
   vim.fn.chdir(path)
   vim.cmd("bwipeout")
   vim.cmd("edit .")
+
+  -- Restore window options after all commands complete
+  -- Schedule to ensure any autocmds from 'edit .' have finished
+  vim.schedule(function()
+    restore_window_options(winnr, saved_opts)
+  end)
 end
 
 local function setup_keymaps(bufnr, winnr, saved_opts)
