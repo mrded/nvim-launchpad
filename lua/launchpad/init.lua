@@ -14,6 +14,7 @@ local state = {
   bufnr = nil,
   winnr = nil,
   top_padding = 0,
+  saved_win_opts = {},
 }
 
 local function create_buffer()
@@ -24,6 +25,18 @@ local function create_buffer()
   vim.bo[bufnr].buflisted = false
 
   local winnr = vim.api.nvim_get_current_win()
+
+  -- Save original window options so we can restore them later
+  state.saved_win_opts = {
+    number = vim.wo[winnr].number,
+    relativenumber = vim.wo[winnr].relativenumber,
+    signcolumn = vim.wo[winnr].signcolumn,
+    cursorline = vim.wo[winnr].cursorline,
+    wrap = vim.wo[winnr].wrap,
+    linebreak = vim.wo[winnr].linebreak,
+  }
+
+  -- Set launchpad-specific window options
   vim.wo[winnr].number = false
   vim.wo[winnr].relativenumber = false
   vim.wo[winnr].signcolumn = "no"
@@ -107,6 +120,18 @@ local function render(bufnr, winnr)
   end
 end
 
+local function restore_window_options()
+  if state.winnr and vim.api.nvim_win_is_valid(state.winnr) and state.saved_win_opts then
+    local winnr = state.winnr
+    vim.wo[winnr].number = state.saved_win_opts.number
+    vim.wo[winnr].relativenumber = state.saved_win_opts.relativenumber
+    vim.wo[winnr].signcolumn = state.saved_win_opts.signcolumn
+    vim.wo[winnr].cursorline = state.saved_win_opts.cursorline
+    vim.wo[winnr].wrap = state.saved_win_opts.wrap
+    vim.wo[winnr].linebreak = state.saved_win_opts.linebreak
+  end
+end
+
 local function open_project(project)
   local path = vim.fn.expand(project.path)
   if vim.fn.isdirectory(path) == 0 then
@@ -116,6 +141,9 @@ local function open_project(project)
     )
     return
   end
+
+  -- Restore window options before closing launchpad
+  restore_window_options()
 
   vim.fn.chdir(path)
   vim.cmd("bwipeout")
@@ -157,6 +185,7 @@ local function setup_keymaps(bufnr, winnr)
 
   -- Quit
   vim.keymap.set("n", "q", function()
+    restore_window_options()
     vim.cmd("qa")
   end, opts)
 end
@@ -183,6 +212,15 @@ function M.open()
       if win ~= -1 then
         render(bufnr, win)
       end
+    end,
+  })
+
+  -- Restore window options when buffer is closed
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    buffer = bufnr,
+    once = true,
+    callback = function()
+      restore_window_options()
     end,
   })
 end
