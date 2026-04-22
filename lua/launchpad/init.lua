@@ -25,7 +25,7 @@ local function create_buffer()
 
   local winnr = vim.api.nvim_get_current_win()
 
-  -- Save original window options (captured per-buffer, not global state)
+  -- Save original window options (captured per-window, not global state)
   local saved_win_opts = {
     number = vim.wo[winnr].number,
     relativenumber = vim.wo[winnr].relativenumber,
@@ -183,7 +183,9 @@ local function setup_keymaps(bufnr, winnr, saved_opts)
 
   -- Quit
   vim.keymap.set("n", "q", function()
-    restore_window_options(winnr, saved_opts)
+    -- Wipe buffer first (triggers BufWipeout -> restore), then quit
+    -- This ensures we don't restore options if :qa is aborted
+    vim.cmd("bwipeout")
     vim.cmd("qa")
   end, opts)
 end
