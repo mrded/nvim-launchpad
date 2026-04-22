@@ -184,7 +184,7 @@ local function setup_keymaps(bufnr, winnr, saved_opts)
   -- Quit
   vim.keymap.set("n", "q", function()
     -- Wipe buffer first (triggers BufWipeout -> restore), then quit
-    -- This ensures we don't restore options if :qa is aborted
+    -- This ensures options are restored even if :qa is aborted
     vim.cmd("bwipeout")
     vim.cmd("qa")
   end, opts)
