@@ -24,6 +24,18 @@ local function create_buffer()
   vim.bo[bufnr].buflisted = false
 
   local winnr = vim.api.nvim_get_current_win()
+
+  -- Save original window options (captured per-window, not global state)
+  local saved_win_opts = {
+    number = vim.wo[winnr].number,
+    relativenumber = vim.wo[winnr].relativenumber,
+    signcolumn = vim.wo[winnr].signcolumn,
+    cursorline = vim.wo[winnr].cursorline,
+    wrap = vim.wo[winnr].wrap,
+    linebreak = vim.wo[winnr].linebreak,
+  }
+
+  -- Set launchpad-specific window options
   vim.wo[winnr].number = false
   vim.wo[winnr].relativenumber = false
   vim.wo[winnr].signcolumn = "no"
@@ -31,7 +43,7 @@ local function create_buffer()
   vim.wo[winnr].wrap = false
   vim.wo[winnr].linebreak = false
 
-  return bufnr, winnr
+  return bufnr, winnr, saved_win_opts
 end
 
 local function render(bufnr, winnr)
@@ -107,7 +119,18 @@ local function render(bufnr, winnr)
   end
 end
 
-local function open_project(project)
+local function restore_window_options(winnr, saved_opts)
+  if winnr and vim.api.nvim_win_is_valid(winnr) and saved_opts then
+    vim.wo[winnr].number = saved_opts.number
+    vim.wo[winnr].relativenumber = saved_opts.relativenumber
+    vim.wo[winnr].signcolumn = saved_opts.signcolumn
+    vim.wo[winnr].cursorline = saved_opts.cursorline
+    vim.wo[winnr].wrap = saved_opts.wrap
+    vim.wo[winnr].linebreak = saved_opts.linebreak
+  end
+end
+
+local function open_project(project, winnr, saved_opts)
   local path = vim.fn.expand(project.path)
   if vim.fn.isdirectory(path) == 0 then
     vim.notify(
@@ -117,12 +140,15 @@ local function open_project(project)
     return
   end
 
+  -- Restore window options before closing launchpad
+  restore_window_options(winnr, saved_opts)
+
   vim.fn.chdir(path)
   vim.cmd("bwipeout")
   vim.cmd("edit .")
 end
 
-local function setup_keymaps(bufnr, winnr)
+local function setup_keymaps(bufnr, winnr, saved_opts)
   local opts = { buffer = bufnr, silent = true, nowait = true }
   local projects = M.config.projects
 
@@ -130,7 +156,7 @@ local function setup_keymaps(bufnr, winnr)
   for i, project in ipairs(projects) do
     if i > 9 then break end
     vim.keymap.set("n", tostring(i), function()
-      open_project(project)
+      open_project(project, winnr, saved_opts)
     end, opts)
   end
 
@@ -151,18 +177,21 @@ local function setup_keymaps(bufnr, winnr)
   -- Enter to select current project
   vim.keymap.set("n", "<CR>", function()
     if state.selected_index >= 1 and state.selected_index <= #projects then
-      open_project(projects[state.selected_index])
+      open_project(projects[state.selected_index], winnr, saved_opts)
     end
   end, opts)
 
   -- Quit
   vim.keymap.set("n", "q", function()
+    -- Wipe buffer first (triggers BufWipeout -> restore), then quit
+    -- This ensures options are restored even if :qa is aborted
+    vim.cmd("bwipeout")
     vim.cmd("qa")
   end, opts)
 end
 
 function M.open()
-  local bufnr, winnr = create_buffer()
+  local bufnr, winnr, saved_opts = create_buffer()
   vim.api.nvim_win_set_buf(winnr, bufnr)
 
   -- Initialize state
@@ -171,7 +200,7 @@ function M.open()
   state.winnr = winnr
 
   render(bufnr, winnr)
-  setup_keymaps(bufnr, winnr)
+  setup_keymaps(bufnr, winnr, saved_opts)
 
   -- Re-render on window resize
   -- No group needed - buffer-local autocmd will auto-cleanup on BufWipeout
@@ -183,6 +212,17 @@ function M.open()
       if win ~= -1 then
         render(bufnr, win)
       end
+    end,
+  })
+
+  -- Restore window options when buffer is closed
+  -- Capture winnr and saved_opts in closure to avoid race conditions
+  -- from subsequent M.open() calls overwriting global state
+  vim.api.nvim_create_autocmd("BufWipeout", {
+    buffer = bufnr,
+    once = true,
+    callback = function()
+      restore_window_options(winnr, saved_opts)
     end,
   })
 end
